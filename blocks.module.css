@@ -28,9 +28,28 @@
 	font: var(--semantic-typography-ui-secondary);
 }
 
-.frame {
+/* MakeCode is laid out for a whole window: drawn smaller, a pane holds as much of it. By a transform, which every
+   browser applies to a frame's pointer too. */
+.stage {
+	--scale: 0.7;
 	flex: 1;
-	inline-size: 100%;
 	min-block-size: 0;
+	overflow: hidden;
 	border: 1px solid var(--semantic-color-border-secondary);
+}
+
+.frame {
+	display: block;
+	inline-size: calc(100% / var(--scale));
+	block-size: calc(100% / var(--scale));
+	border: 0;
+	transform: scale(var(--scale));
+	transform-origin: 0 0;
+}
+
+/* Fingers need it larger than a pointer does. */
+@media (pointer: coarse) {
+	.stage {
+		--scale: 0.85;
+	}
 }

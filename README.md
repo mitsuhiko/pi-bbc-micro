@@ -42,6 +42,7 @@ blocks at once. When both changed, nothing is written until the person says whic
 - The editor is Microsoft's (`pxt-microbit`, MIT), installed from npm once, about 50 MB in `~/.local/share/pi-bbc-micro`,
   as the plugin first loads. This Pi serves it; nothing loads from or goes to Microsoft.
 - It runs sealed in an origin of its own, without the Pi's sign-in. The files pass through the person's page.
+- Its sounds are left out, as Pi sends files other than text to no other origin.
 - Only the extensions built in (core, radio, microphone) work: others need MakeCode's cloud.
 - The board's display can't be mirrored for these programs, and a crash on the board names no line.
 

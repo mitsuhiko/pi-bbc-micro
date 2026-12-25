@@ -93,15 +93,47 @@ async function answer(request: HttpRequest): Promise<HttpResponse> {
 		};
 	}
 	// Pi refuses a `bytes` answer to another origin, which the sealed editor is: its downloads are no other site's to
-	// take. That rule stays: only the editor's own public text files go out here, as text, and its binary extras (some
-	// fonts, sounds and pictures) don't.
-	const type = TYPES[path.extname(file)];
-	if (type === undefined || !existsSync(file)) return { kind: "error", status: 404 };
-	return {
-		kind: "html",
-		body: await readFile(file, "utf8"),
-		headers: { ...headers, "Content-Type": `${type}; charset=utf-8`, "Cache-Control": "public, max-age=3600" },
-	};
+	// take. That rule stays: only the editor's own public files go out here, as text: its pictures inside an SVG, its
+	// fonts inside the styles naming them. Its sounds don't.
+	if (!existsSync(file)) return { kind: "error", status: 404 };
+	const extension = path.extname(file);
+	const cached = { ...headers, "Cache-Control": "public, max-age=3600" };
+	const picture = PICTURES[extension];
+	if (picture !== undefined) {
+		const body = asSvg(await readFile(file), picture);
+		return { kind: "html", body, headers: { ...cached, "Content-Type": "image/svg+xml; charset=utf-8" } };
+	}
+	const type = TYPES[extension];
+	if (type === undefined) return { kind: "error", status: 404 };
+	const text = await readFile(file, "utf8");
+	const body = extension === ".css" ? await withFonts(text, path.dirname(file)) : text;
+	return { kind: "html", body, headers: { ...cached, "Content-Type": `${type}; charset=utf-8` } };
+}
+
+/** The editor's pictures by extension. */
+const PICTURES: Readonly<Record<string, string>> = { ".png": "image/png", ".gif": "image/gif" };
+
+/** A PNG or GIF as an SVG of its size holding it: a picture that is text. */
+export function asSvg(data: Buffer, type: string): string {
+	const png = type === "image/png";
+	const width = png ? data.readUInt32BE(16) : data.readUInt16LE(6);
+	const height = png ? data.readUInt32BE(20) : data.readUInt16LE(8);
+	const size = `width="${width}" height="${height}"`;
+	return `<svg xmlns="http://www.w3.org/2000/svg" ${size} viewBox="0 0 ${width} ${height}"><image ${size} href="data:${type};base64,${data.toString("base64")}"/></svg>`;
+}
+
+/** Styles `css` of folder `folder` with the fonts they name put in place of their addresses. */
+async function withFonts(css: string, folder: string): Promise<string> {
+	const fonts = new Map<string, string>();
+	const named = /url\((["']?)([^"')]+?\.(woff2|ttf))(?:[?#][^"')]*)?\1\)/g;
+	for (const [, , address = "", kind] of css.matchAll(named)) {
+		const local = address.startsWith(`${MAKECODE_ROUTE}/`)
+			? path.join(EDITOR, address.slice(MAKECODE_ROUTE.length))
+			: path.join(folder, address);
+		if (fonts.has(address) || !local.startsWith(EDITOR + path.sep) || !existsSync(local)) continue;
+		fonts.set(address, `url("data:font/${kind};base64,${(await readFile(local)).toString("base64")}")`);
+	}
+	return css.replace(named, (whole, _quote, address: string) => fonts.get(address) ?? whole);
 }
 
 /**

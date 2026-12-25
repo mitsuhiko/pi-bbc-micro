@@ -217,13 +217,15 @@ function Editor(props: {
 				<RunButton folder={folder} ready={ready && state.kind === "saved"} workspace={workspace} />
 			</div>
 			{state.kind === "failed" ? <ErrorLine text={state.error} /> : null}
-			<iframe
-				ref={frame}
-				allow="autoplay"
-				className={styles.frame}
-				src={`${MAKECODE_ROUTE}/index.html?controller=1&nocookiebanner=1&lang=${encodeURIComponent(locale ?? "en")}`}
-				title={t("blocks")}
-			/>
+			<div className={styles.stage}>
+				<iframe
+					ref={frame}
+					allow="autoplay"
+					className={styles.frame}
+					src={`${MAKECODE_ROUTE}/index.html?controller=1&nocookiebanner=1&lang=${encodeURIComponent(locale ?? "en")}`}
+					title={t("blocks")}
+				/>
+			</div>
 		</div>
 	);
 }

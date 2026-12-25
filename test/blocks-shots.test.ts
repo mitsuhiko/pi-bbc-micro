@@ -58,7 +58,7 @@ describe("a MakeCode project's blocks", { skip: BROWSER_SKIP }, () => {
 			{
 				plugins: [plugin()],
 				as: (server, ctx) => owner(server, ctx),
-				viewport: { width: 1500, height: 900, phone: false },
+				viewport: { width: 2400, height: 1000, phone: false },
 				colorScheme: "dark",
 			},
 			context,
@@ -94,20 +94,21 @@ describe("a MakeCode project's blocks", { skip: BROWSER_SKIP }, () => {
 			await browser.screenshot(join(SHOTS, "microbit-blocks-followed.png"));
 			assert.equal(file("main.ts"), "basic.showIcon(IconNames.Duck)\nbasic.showNumber(7)\n");
 
+			// The frame is drawn at 0.7 of its size: a place in the editor is there times that in the window.
 			// A person drags "show number" away from under "show icon", in the frame: by the pointer, as they would.
 			const box = await browser.box("[data-microbit-blocks] iframe");
 			const mouse = (type: string, x: number, y: number) =>
 				browser.call("Input.dispatchMouseEvent", {
 					type,
-					x: box.x + x,
-					y: box.y + y,
+					x: box.x + x * 0.7,
+					y: box.y + y * 0.7,
 					button: type === "mouseMoved" ? "none" : "left",
 					buttons: type === "mouseReleased" ? 0 : 1,
 					clickCount: 1,
 				});
-			await mouse("mousePressed", 130, 216);
-			for (let step = 1; step <= 12; step++) await mouse("mouseMoved", 130 + step * 5, 216 + step * 15);
-			await mouse("mouseReleased", 190, 396);
+			await mouse("mousePressed", 575, 223);
+			for (let step = 1; step <= 12; step++) await mouse("mouseMoved", 575 + step * 5, 223 + step * 15);
+			await mouse("mouseReleased", 635, 403);
 			await eventually("the person's change is written", () => !file("main.ts").includes("showNumber(7)\n"));
 			await eventually("with its blocks", () => file("main.blocks").includes("device_show_number"));
 			await says("saved");
