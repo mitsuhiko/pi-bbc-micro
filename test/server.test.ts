@@ -27,6 +27,8 @@ it("runs a program, keeps its folder, and shows its output and crash to everyone
 		const result = await ref.run!({ folder: "crash" }, ctx);
 		assert.equal(result.outcome, "crashed");
 		assert.equal(result.crash?.line, 4);
+		assert.equal(result.display, "9...9\n.9.9.\n..3..\n.9.9.\n9...9");
+		await until(ref.leds!, (leds) => leds.startsWith("90009"), within("the display", ctx));
 		await until(ref.status!, (s) => s.crash?.frames[0]?.mine === "yes" && s.by === "Ann", within("the crash", ctx));
 		await until(ref.console!, (text) => text.includes("start\n"), within("the output", ctx));
 		await until(ref.folder!, (folder) => folder === "crash", within("the folder", ctx));

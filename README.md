@@ -5,9 +5,9 @@ agents share it: the program on it, its console, its crashes, its buttons.
 
 ## What it adds
 
-**micro:bit** (`mitsuhiko.microbit.board`): put one in a project. Its view has Run, Stop, Restart, buttons A and B, the
-last crash with its file and line, and the live console, which takes typing for MicroPython. Agents get `make`, `status`, `run`, `wait`, `eval`, `press`,
-`control` and `inspect`.
+**micro:bit** (`mitsuhiko.microbit.board`): put one in a project. Its view has Run, Stop, Restart, the board's display
+live between its buttons A and B, the last crash with its file and line, and the live console, which takes typing for
+MicroPython. Agents get `make`, `status`, `run`, `wait`, `eval`, `press`, `look`, `control` and `inspect`.
 
 ## Programs
 
@@ -35,7 +35,9 @@ Start from `examples/python-hello` or `examples/rust-hello`. A Rust program's ou
 
 `toolkit/board.py` (run by `uv`) is the only process that opens the serial port and the debug probe. The server
 (`board.ts`) starts it and talks to it in lines of JSON. Buttons are pressed by holding their pins low through the debug
-probe, so it works in any program. MicroPython is downloaded once to `~/.local/share/pi-bbc-micro`.
+probe, so it works in any program. The display is read the same way: for MicroPython from the memory it keeps its image in (an
+address of this very build, `MICROPYTHON_DISPLAY`), for other programs by sampling the display's pins, which misses
+programs that drive them by peripherals alone (CODAL, so C++ and MakeCode). MicroPython is downloaded once to `~/.local/share/pi-bbc-micro`.
 
 Needs `uv`; for Rust also `cargo` and `rustup target add thumbv7em-none-eabihf`.
 

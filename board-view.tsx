@@ -1,5 +1,5 @@
-// The board's view, filling its pane: a bar (the program and what it is doing, then the board's buttons and Run, Restart,
-// Stop), the folder to run while it is being chosen, the last crash, and the console everyone shares, which takes the
+// The board's view, filling its pane: a bar (the program and what it is doing, then Restart, Stop and Run), the folder to run while it is being chosen, the last crash, the
+// board's face (its LEDs live between its two buttons), and the console everyone shares, which takes the
 // rest and scrolls on its own.
 
 import { Button, IconButton, Input, Notice } from "@earendil-works/elanor-react";
@@ -18,7 +18,7 @@ import styles from "./board.module.css";
 import { type BoardKind, type Crash, RUN_MARK } from "./contract.ts";
 import { messages } from "./messages.ts";
 
-export const BOARD_READ = ["status", "console", "folder"] as const;
+export const BOARD_READ = ["status", "console", "folder", "leds"] as const;
 
 type Props = ThingViewProps<typeof BoardKind, typeof BOARD_READ>;
 
@@ -30,7 +30,7 @@ const nameOf = (path: string) => path.split("/").filter(Boolean).pop() ?? path;
 
 export function BoardScreen({ held }: Props) {
 	const { t } = useMessages(messages);
-	const { status, console: output, folder } = held.data;
+	const { status, console: output, folder, leds } = held.data;
 	const { play, develop } = held.can;
 	const run = useAction(held);
 	const act = useAction(held);
@@ -68,20 +68,6 @@ export function BoardScreen({ held }: Props) {
 				</div>
 				{play === undefined ? null : (
 					<fieldset className={styles.group}>
-						{(["a", "b"] as const).map((button) => (
-							<IconButton
-								key={button}
-								aria-label={t("press", button.toUpperCase())}
-								title={t("press", button.toUpperCase())}
-								disabled={!on}
-								onClick={() => void act.run((ctx) => play.press({ button }, ctx))}
-							>
-								<span aria-hidden="true" className={styles.key}>
-									{button.toUpperCase()}
-								</span>
-							</IconButton>
-						))}
-						<span className={styles.divider} />
 						<IconButton
 							aria-label={t("reset")}
 							title={t("reset")}
@@ -135,6 +121,14 @@ export function BoardScreen({ held }: Props) {
 			<ErrorLine text={run.error ?? act.error ?? clearing.error} />
 			{on && !(status.problem === "") ? <ErrorLine text={status.problem} /> : null}
 			{status.crash === null ? null : <CrashNotice crash={status.crash} folder={status.detail || status.folder} />}
+			<Face
+				leds={on ? leds : ""}
+				onPress={
+					play === undefined || !on
+						? undefined
+						: (button) => void act.overlap((ctx) => play.press({ button }, ctx))
+				}
+			/>
 			<div className={styles.consoleBox}>
 				<div className={styles.consoleArea}>
 					<Console output={output} empty={on ? t("empty") : status.problem || t("plugIn")} label={t("console")} />
@@ -153,6 +147,41 @@ export function BoardScreen({ held }: Props) {
 					<Typing onLine={(line) => void act.run((ctx) => develop.send({ text: `${line}\r` }, ctx))} />
 				) : null}
 			</div>
+		</div>
+	);
+}
+
+/** The board's face as it is right now: its display between buttons A and B, which press the real ones. */
+function Face(props: { readonly leds: string; readonly onPress: ((button: "a" | "b") => void) | undefined }) {
+	const { t } = useMessages(messages);
+	const { leds, onPress } = props;
+	const key = (button: "a" | "b") => (
+		<button
+			aria-label={t("press", button.toUpperCase())}
+			className={styles.key}
+			disabled={onPress === undefined}
+			title={t("press", button.toUpperCase())}
+			type="button"
+			onClick={() => onPress?.(button)}
+		>
+			{button.toUpperCase()}
+		</button>
+	);
+	return (
+		<div className={styles.face}>
+			{key("a")}
+			<div aria-label={t("display")} className={styles.leds} data-leds={leds} role="img">
+				{Array.from({ length: 25 }, (_, index) => {
+					const level = Number(leds[index] ?? 0);
+					return (
+						// biome-ignore lint/suspicious/noArrayIndexKey: a LED is its place
+						<span key={index}>
+							<i style={{ opacity: level === 0 ? 0 : 0.25 + (level / 9) * 0.75 }} />
+						</span>
+					);
+				})}
+			</div>
+			{key("b")}
 		</div>
 	);
 }

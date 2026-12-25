@@ -29,7 +29,7 @@ import {
 	thingTools,
 	WORKSPACE_FROM,
 } from "@earendil-works/pi-roam/v1/worker/harness";
-import { BoardId, BoardKind, BoardStatus, EvalResult, Inspection, RunResult } from "./contract.ts";
+import { BoardId, BoardKind, BoardStatus, EvalResult, Inspection, LookResult, RunResult } from "./contract.ts";
 
 const OPEN = agentTool(Workspace.name, "open");
 const KIND = agentKind(BoardKind.name);
@@ -49,8 +49,9 @@ const INSTRUCTIONS = [
 	"Work in a loop: run with `until` some text the program prints when it got where you want (print such marks), read " +
 		"the outcome, fix, run again. `crashed` and `build-failed` say the message, file and line. `running` means the " +
 		"time was up and it still runs. The program goes on after run answers; wait reads on from there.",
-	"press works for buttons A and B in any program, without its help: it holds the button's pin down. Print what you " +
-		"need to know about the display and sensors. What only a person can do (tilt, shake, clap, touch the logo, say " +
+	"press works for buttons A and B in any program, without its help: it holds the button's pin down. look and every " +
+		"run, wait and press answer say what the LEDs show, for MicroPython and Rust programs, also without their help: " +
+		"check what you draw. Print what you need to know about the sensors. What only a person can do (tilt, shake, clap, touch the logo, say " +
 		"whether it looks or sounds right), ask for in the conversation, then wait for the text it causes.",
 	"Rust: log with rtt-target (`rtt_init_print!()`, `rprintln!`) and panic with panic-rtt-target, whose output comes " +
 		"back here; keep `debug = 2` in the release profile so crashes name their lines. inspect stops a Rust program " +
@@ -65,7 +66,7 @@ export default defineFacet((_host, self) => {
 			"The BBC micro:bit v2 plugged into the Pi's computer: run MicroPython, Rust or other programs on it, read " +
 			"their output and crashes, press its buttons.",
 		instructions: INSTRUCTIONS,
-		tools: ({ here }) => [make(here), status(), run(), wait(), evaluate(), press(), control(), inspect()],
+		tools: ({ here }) => [make(here), status(), run(), wait(), evaluate(), press(), look(), control(), inspect()],
 	});
 	thingHarness(self, BoardKind, (things) => ({ prompt: [section(things)] }));
 });
@@ -185,7 +186,7 @@ function press() {
 			until: Until,
 			seconds: Seconds,
 		}),
-		structuredOutputSchema: obj({ matched: bool(), output: str() }),
+		structuredOutputSchema: obj({ matched: bool(), output: str(), display: opt(str()) }),
 		execute: async ({ board, button, ms, until, seconds }, _api, context) =>
 			answered(
 				await chord(async (ctx) => {
@@ -195,8 +196,27 @@ function press() {
 						{ ...args, ...(until === undefined ? {} : { until }), ...(seconds === undefined ? {} : { seconds }) },
 						ctx,
 					);
-					return { matched: pressed.outcome === "matched", output: pressed.output };
+					const { output, display } = pressed;
+					return { matched: pressed.outcome === "matched", output, ...(display === undefined ? {} : { display }) };
 				}, context),
+			),
+	});
+}
+
+function look() {
+	return defineTool({
+		name: "look",
+		subject: onBoard,
+		description:
+			`What the 5x5 display of the board (${FROM}) shows: five lines, \`.\` a LED that is off, 1 to 9 its ` +
+			"brightness, `at` when in the look it came. Now, or each picture over `seconds` (at most 20): for animations " +
+			"and scrolled text. It misses what shows for less than about a tenth of a second.",
+		parameters: obj({ board: BoardId, seconds: opt(num({ min: 0, max: 20 })) }),
+		structuredOutputSchema: LookResult,
+		replay: "safe",
+		execute: async ({ board, ...args }, _api, context) =>
+			answered(
+				await chord(async (ctx) => (await getThingWith(BoardKind, board, "play", ctx)).look(args, ctx), context),
 			),
 	});
 }

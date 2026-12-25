@@ -81,27 +81,77 @@
 	border: 0;
 }
 
-/* A button of the board, as round as the real ones. */
+/* The board's face: its display between its buttons. */
+.face {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	gap: var(--semantic-dimension-space-gap-x-large, 2rem);
+	padding: var(--semantic-dimension-space-gap-medium);
+	border: 1px solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-surface);
+}
+
+.leds {
+	--led: var(--semantic-color-text-message-sender-2);
+	display: grid;
+	grid-template-columns: repeat(5, 1.25rem);
+	grid-auto-rows: 1.25rem;
+}
+
+/* A LED, off: a faint mark where it sits. */
+.leds span {
+	position: relative;
+	margin: 0.125rem 0.3125rem;
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+.leds i {
+	position: absolute;
+	inset: 0;
+	background: var(--led);
+	box-shadow: 0 0 0.5rem var(--led);
+}
+
 .key {
 	display: grid;
+	flex: none;
 	place-items: center;
-	inline-size: 1.25rem;
-	block-size: 1.25rem;
-	border: 1px solid currentColor;
+	inline-size: 2.5rem;
+	block-size: 2.5rem;
+	padding: 0;
+	border: 1px solid var(--semantic-color-border-primary);
 	border-radius: 50%;
-	font: var(--semantic-typography-ui-tertiary);
-	line-height: 1;
+	background: none;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	cursor: pointer;
+}
+
+.key:active:not(:disabled) {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	transform: scale(0.94);
+}
+
+.key:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: 2px;
+}
+
+.key:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+@media (hover: hover) {
+	.key:hover:not(:disabled) {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
 }
 
 .start {
 	margin-inline-start: var(--semantic-dimension-space-gap-x-small);
-}
-
-.divider {
-	inline-size: 1px;
-	block-size: 1rem;
-	margin-inline: var(--semantic-dimension-space-gap-x-small);
-	background: var(--semantic-color-border-secondary);
 }
 
 .path {

@@ -19,6 +19,8 @@ export default defineFacet((host) => {
 				status: () => board.status,
 				console: () => board.console,
 				folder: () => folder.value,
+				leds: () => board.leds,
+				look: (args, ctx) => board.look(args, ctx),
 				run: async (args, ctx) => {
 					await folder.update(() => args.folder, ctx);
 					const by = ctx.principal?.kind === "person" ? ctx.principal.name : "Pi";

@@ -13,6 +13,7 @@ import bisect
 import glob
 import json
 import logging
+import math
 import os
 import queue
 import re
@@ -45,6 +46,14 @@ RAM, RAM_END = 0x20000000, 0x20020000
 GPIO = {0: 0x50000000, 1: 0x50000300}
 # Buttons are active low with external pull-ups: driving the pin low reads as a press, whatever the program is.
 BUTTONS = {"a": (0, 14), "b": (0, 23)}
+
+
+# The 5x5 display: a LED is lit while its row's pin is high and its column's low, one row after another.
+LED_ROWS = [(0, 21), (0, 22), (0, 15), (0, 24), (0, 19)]
+LED_COLUMNS = [(0, 28), (0, 11), (0, 31), (1, 5), (0, 30)]
+# Where MicroPython's build (`MICROPYTHON`) keeps the pointer to what its display shows: a 5x5 image, a byte per LED.
+# Found by showing a known image and searching RAM; another build needs it found again.
+MICROPYTHON_DISPLAY = 0x20002D1C
 
 
 class Fail(Exception):
@@ -257,6 +266,10 @@ class Board:
         self.text = ""  # this run's output
         self.last_link = None
         self.fault_seen = False
+        self.leds = ""  # what the display shows: 25 digits, 0 off to 9, row by row; "" unknown
+        self.missed = [False] * 5  # rows of the display the last sample didn't see on
+        self.frames = None  # while a command collects them: [(time, leds)]
+        self.examined = False  # whether what is on a board just plugged in was looked at
         self.released = 0.0  # when the last press ended
         self.busy = False  # a command is running
         self.state = "idle"
@@ -334,6 +347,8 @@ class Board:
             self.close_swd()
         self.rtt = None
         self.runtime = "unknown"
+        self.examined = False
+        self.show_leds("")
 
     def read_serial(self, port):
         while self.port is port:
@@ -373,12 +388,17 @@ class Board:
     def target(self):
         if self.session is None:
             from pyocd.core.helpers import ConnectHelper
+            from pyocd.probe.pydapaccess.interface.interface import Interface
 
+            # The probe now and then loses an answer. Any takes milliseconds: try again soon, not after 10 seconds.
+            Interface.DEFAULT_USB_TIMEOUT_S = 2
+            Interface.DEFAULT_USB_TIMEOUT_MS = 2000
             session = ConnectHelper.session_with_chosen_probe(
                 blocking=False,
                 return_first=True,
                 target_override="nrf52833",
                 connect_mode="attach",
+                frequency=4_000_000,
                 resume_on_disconnect=True,
                 hide_programming_progress=True,
             )
@@ -700,25 +720,100 @@ class Board:
             self.fault_seen = False
             target.resume()
 
-    def poll_rtt(self):
-        """Takes what the program logged (RTT's up channel 0) and notices a fault, while it runs."""
+    def poll(self):
+        """Follows the running program over SWD: its log (RTT's up channel 0), a fault, and what the display shows."""
+        failed = 0
         while True:
             time.sleep(0.05)
-            if self.runtime != "native" or self.session is None:
+            if self.port is None or (self.session is None and self.busy):
                 continue
             try:
                 with self.swd:
-                    if self.session is None:
+                    if self.port is None:
                         continue
-                    target = self.session.target
-                    data = self._read_rtt(target) if self.rtt else b""
-                    if data:
-                        self.emit(data.decode("utf-8", "replace"), "rtt")
-                    if not self.fault_seen and target.is_halted() and target.read_core_register("ipsr") == 3:
-                        self.fault_seen = True
+                    target = self.target()
+                    if self.runtime == "unknown" and not self.examined:
+                        self.examine(target)
+                    if self.runtime == "native":
+                        data = self._read_rtt(target) if self.rtt else b""
+                        if data:
+                            self.emit(data.decode("utf-8", "replace"), "rtt")
+                        if target.is_halted():
+                            if not self.fault_seen and target.read_core_register("ipsr") == 3:
+                                self.fault_seen = True
+                            continue  # a halted display stands at one row: keep the last whole picture
+                        self.show_leds(self._sample_leds(target))
+                    elif self.runtime == "micropython":
+                        self.show_leds(self._micropython_leds(target))
+                failed = 0
             except Exception as error:  # noqa: BLE001 - a pulled cable shows here first; the watcher reports it
-                print("rtt:", error, file=sys.stderr)
+                print("poll:", type(error).__name__, error, file=sys.stderr)
+                failed += 1
+                if failed >= 3:
+                    with self.swd:
+                        self.close_swd()
                 time.sleep(1)
+
+    def examine(self, target):
+        """Whether a board just plugged in runs our MicroPython: then its prompt and display work before any run."""
+        self.examined = True
+        path = os.path.join(DATA, f"micropython-{MICROPYTHON}.hex")
+        if os.path.exists(path):
+            pages, _settings = image_of(path)
+            address = sorted(pages)[len(pages) // 2]
+            if all(
+                bytes(target.read_memory_block8(a, 256)) == bytes(pages[a][:256]) for a in (min(pages), address)
+            ):
+                self.runtime = "micropython"
+
+    def show_leds(self, leds):
+        if leds == self.leds:
+            return
+        self.leds = leds
+        if self.frames is not None and leds:
+            self.frames.append((time.time(), leds))
+        send({"event": "leds", "leds": leds})
+
+    def _micropython_leds(self, target):
+        image = target.read32(MICROPYTHON_DISPLAY)
+        if not RAM <= image < RAM_END - 31:
+            return ""
+        data = bytes(target.read_memory_block8(image, 31))  # references, width, height (16 bits each), the LEDs
+        if struct.unpack_from("<HH", data, 2) != (5, 5):
+            return ""
+        return "".join(str(min(9, round(math.log2(b)) + 1) if b else 0) for b in data[6:])
+
+    def _sample_leds(self, target):
+        """The display as the pins drive it: each LED's share of the time its row is on, over some refreshes."""
+        reads = [
+            (target.read32(GPIO[0] + 0x504, now=False), target.read32(GPIO[1] + 0x504, now=False)) for _ in range(40)
+        ]
+        samples = [(zero(), one()) for zero, one in reads]
+        on, lit = [0] * 25, [0] * 25
+        for (zero, one), (after, _one) in zip(samples, samples[1:], strict=False):
+            for row, (_port, pin) in enumerate(LED_ROWS):
+                if not zero >> pin & 1:
+                    continue
+                for column, (port, pin_) in enumerate(LED_COLUMNS):
+                    # The ports are read one after the other: port 1 counts only while the row stayed on around it.
+                    if port and not after >> pin & 1:
+                        continue
+                    on[row * 5 + column] += 1
+                    lit[row * 5 + column] += not (one if port else zero) >> pin_ & 1
+        leds = []
+        for index, count in enumerate(lit):
+            share = count / on[index] if on[index] else 0
+            level = max(1, round(share * 9)) if count >= 2 and share > 0.08 else 0
+            before = int(self.leds[index]) if self.leds else 0
+            # Sampling is uneven: a level one off the last is the same one.
+            leds.append(before if before and level and abs(level - before) <= 1 else level)
+        for row in range(5):
+            # A row's turn can fall between two samples: it is off only when the next look misses it too.
+            seen = any(on[row * 5 : row * 5 + 5])
+            if not seen and not self.missed[row] and self.leds:
+                leds[row * 5 : row * 5 + 5] = [int(c) for c in self.leds[row * 5 : row * 5 + 5]]
+            self.missed[row] = not seen
+        return "".join(map(str, leds))
 
     def _read_rtt(self, target):
         if bytes(target.read_memory_block8(self.rtt, 10)) != b"SEGGER RTT":
@@ -889,6 +984,19 @@ class Board:
             time.sleep(0.03)
         return {"outcome": "running"}
 
+    def do_look(self, seconds=0.0, **_):
+        """The display's pictures over `seconds`, each with its time in it."""
+        started = time.time()
+        self.frames = [(started, self.leds)] if self.leds else []
+        try:
+            while time.time() < started + seconds and len(self.frames) < 200:
+                if self.cancelled.is_set():
+                    raise Cancelled()
+                time.sleep(0.03)
+            return {"frames": [{"at": round(at - started, 2), "leds": leds} for at, leds in self.frames]}
+        finally:
+            self.frames = None
+
     def do_reset(self, **_):
         self.text = ""
         if self.runtime == "native":
@@ -964,7 +1072,8 @@ class Board:
         self.cancelled.clear()
         self.busy = True
         try:
-            return {"ok": True, **command(**{k: v for k, v in request.items() if k not in ("id", "cmd")})}
+            answer = command(**{k: v for k, v in request.items() if k not in ("id", "cmd")})
+            return {"ok": True, "leds": self.leds, **answer}
         except Cancelled:
             return {"ok": True, "outcome": "cancelled", "output": self.text.replace("\r\n", "\n")[-20_000:]}
         except Fail as error:
@@ -1012,7 +1121,7 @@ def main():
             request = jobs.get()
             send({"id": request["id"], **board.handle(request)})
 
-    for job in (board.watch, board.poll_rtt, board.monitor, work):
+    for job in (board.watch, board.poll, board.monitor, work):
         threading.Thread(target=job, daemon=True).start()
     for line in sys.stdin:
         try:

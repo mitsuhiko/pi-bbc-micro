@@ -14,6 +14,7 @@ def send(message):
 
 
 send({"event": "link", "link": "connected", "problem": "", "port": "/dev/fake", "runtime": "micropython"})
+send({"event": "leds", "leds": "0" * 25})
 for line in sys.stdin:
     request = json.loads(line)
     answer = {"id": request["id"], "ok": True}
@@ -30,6 +31,8 @@ for line in sys.stdin:
             ],
             "registers": {},
         }
+        answer["leds"] = "0909099999999990999000900" if request["folder"] != "crash" else "9000909090003000909090009"
+        send({"event": "leds", "leds": answer["leds"]})
         send({"event": "output", "text": "start\r\n"})
         if request["folder"] == "missing":
             answer = {"id": request["id"], "ok": False, "error": "no folder missing"}

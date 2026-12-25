@@ -23,6 +23,9 @@ import {
 import { messages } from "./messages.ts";
 import { microbitPlugin } from "./plugin.ts";
 
+/** The 5x5 display: 25 digits row by row, 0 (off) to 9 (brightest); empty while it can't be read. */
+export const Leds = str();
+
 /** One place in a crash's call chain, innermost first. `mine` has "yes" for the program's own files. */
 export const Frame = obj({ function: str(), file: str(), line: int(), address: str(), mine: oneOf("yes", "no") });
 export type Frame = Static<typeof Frame>;
@@ -53,6 +56,8 @@ export const RunResult = obj({
 	outcome: oneOf("matched", "finished", "crashed", "build-failed", "running", "cancelled"),
 	output: str(),
 	crash: opt(Crash),
+	/** What the display shows at the end: five lines, `.` for a LED that is off, 1 to 9 for its brightness. */
+	display: opt(str()),
 	/** Files copied (MicroPython: only changed ones) or the program flashed. */
 	pushed: opt(arr(str())),
 	/** Seconds building and pushing took. */
@@ -60,10 +65,14 @@ export const RunResult = obj({
 });
 export type RunResult = Static<typeof RunResult>;
 
+/** What the display showed, from when (seconds into the look). */
+export const LookResult = obj({ frames: arr(obj({ at: num(), display: str() })) });
+
 const seconds = opt(num({ min: 0, max: 120 }));
 export const RunArgs = obj({ folder: str({ min: 1, max: 4096 }), until: opt(str({ max: 500 })), seconds });
 export const WaitArgs = obj({ until: opt(str({ max: 500 })), seconds });
 export const EvalArgs = obj({ code: str({ min: 1, max: 20_000 }), seconds });
+export const LookArgs = obj({ seconds: opt(num({ min: 0, max: 20 })) });
 export const EvalResult = obj({ output: str(), error: str() });
 export const PressArgs = obj({ button: oneOf("a", "b", "ab"), ms: opt(int({ min: 20, max: 10_000 })) });
 /** Presses and, with `until`, follows the output from the press on. */
@@ -83,12 +92,13 @@ export const BoardView = microbitPlugin.view("board");
 export const BoardKind = microbitPlugin.thing("board", {
 	version: 1,
 	make: { atLeast: editor },
-	state: { status: BoardStatus, console: str(), folder: str() },
+	state: { status: BoardStatus, console: str(), folder: str(), leds: Leds },
 	methods: {
 		run: method(RunArgs, RunResult),
 		wait: method(WaitArgs, RunResult),
 		evaluate: method(EvalArgs, EvalResult),
 		inspect: method(obj({}), Inspection),
+		look: method(LookArgs, LookResult),
 		press: method(PressArgs),
 		pressAndWait: method(PressAndWaitArgs, RunResult),
 		send: method(SendArgs),
@@ -97,10 +107,14 @@ export const BoardKind = microbitPlugin.thing("board", {
 		clear: method(),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["status", "console", "folder"], atLeast: viewer },
+		read: {
+			label: messages.message("tickRead"),
+			gives: ["status", "console", "folder", "leds"],
+			atLeast: viewer,
+		},
 		play: {
 			label: messages.message("tickPlay"),
-			gives: ["read", "press", "pressAndWait", "stop", "reset", "clear", "wait"],
+			gives: ["read", "press", "pressAndWait", "look", "stop", "reset", "clear", "wait"],
 			atLeast: participant,
 		},
 		develop: {

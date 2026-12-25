@@ -16,6 +16,9 @@ import {
 	EvalArgs,
 	EvalResult,
 	Inspection,
+	Leds,
+	LookArgs,
+	LookResult,
 	PressAndWaitArgs,
 	PressArgs,
 	RUN_MARK,
@@ -33,6 +36,8 @@ export const Board = microbitPlugin.local("board-link", {
 	members: {
 		status: BoardStatusSchema,
 		console: str(),
+		leds: Leds,
+		look: method(LookArgs, LookResult),
 		run: method(obj({ args: RunArgs, by: str() }), RunResult),
 		wait: method(WaitArgs, RunResult),
 		evaluate: method(EvalArgs, EvalResult),
@@ -83,6 +88,7 @@ export function serveBoard(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve(Board, (_params, self) => {
 		const status = self.writable<BoardStatus>(START);
 		const shown = self.writable<string>("");
+		const leds = self.writable<string>("");
 		const waiting = new Map<number, { resolve: (m: Message) => void; reject: (e: Error) => void }>();
 		let child: ChildProcessWithoutNullStreams | undefined;
 		let ended = false;
@@ -107,6 +113,7 @@ export function serveBoard(host: FacetHost<PiRoamPrincipal>): void {
 
 		const event = (message: Message) => {
 			if (message.event === "output") print(String(message.text));
+			else if (message.event === "leds") leds.set(String(message.leds));
 			else if (message.event === "link") {
 				const link = message.link as BoardStatus["link"];
 				status.set({
@@ -162,6 +169,7 @@ export function serveBoard(host: FacetHost<PiRoamPrincipal>): void {
 				waiting.clear();
 				if (ended || child !== process_) return;
 				child = undefined;
+				leds.set("");
 				status.set({ ...status.value, link: "connecting", problem: why, phase: "idle", crash: null });
 				again = setTimeout(start, 3000);
 			};
@@ -217,6 +225,13 @@ export function serveBoard(host: FacetHost<PiRoamPrincipal>): void {
 		return {
 			status: self.derive([status], ([value]) => value),
 			console: self.derive([shown], ([value]) => value),
+			leds: self.derive([leds], ([value]) => value),
+			look: (args) =>
+				holding("someone watching the display", async () => {
+					const answer = await ask("look", args);
+					const frames = (answer.frames as { at: number; leds: string }[]) ?? [];
+					return { frames: frames.map((frame) => ({ at: frame.at, display: drawn(frame.leds) })) };
+				}),
 			run: ({ args, by }) =>
 				holding(by, async () => {
 					status.set({
@@ -275,6 +290,11 @@ export function serveBoard(host: FacetHost<PiRoamPrincipal>): void {
 	});
 }
 
+/** `Leds`' 25 digits as five lines, `.` for a LED that is off. */
+export function drawn(leds: string): string {
+	return leds.replaceAll("0", ".").replace(/(.{5})(?=.)/g, "$1\n");
+}
+
 function framesOf(value: unknown): Crash["frames"] {
 	return (Array.isArray(value) ? (value as Message[]) : []).map((f) => ({
 		function: String(f.function ?? ""),
@@ -300,6 +320,7 @@ function resultOf(answer: Message): RunResult {
 		outcome: answer.outcome as RunResult["outcome"],
 		output: String(answer.output ?? ""),
 	};
+	if (typeof answer.leds === "string" && answer.leds !== "") out.display = drawn(answer.leds);
 	if (answer.crash) out.crash = crashOf(answer.crash as Message);
 	if (Array.isArray(answer.pushed)) out.pushed = answer.pushed as string[];
 	if (typeof answer.prepared === "number") out.prepared = answer.prepared;
