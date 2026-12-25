@@ -72,3 +72,8 @@ PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN="/Applications/Google Chrome.app/Contents/M
 ```
 
 A change to `toolkit/board.py` takes effect by itself a few seconds after it is saved.
+
+## License
+
+MIT, see `LICENSE`. MicroPython and MakeCode are not part of this repository: the plugin downloads them, each under its
+own license (both MIT).
