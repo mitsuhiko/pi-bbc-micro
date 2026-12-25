@@ -1,0 +1,36 @@
+/* A MakeCode project in the File pane: a thin bar over the editor, which takes the pane's height. */
+
+.view {
+	display: flex;
+	flex-direction: column;
+	/* The File pane has no height to fill, only the window's below its tabs and above its foot. */
+	block-size: max(26rem, calc(100dvh - 10rem));
+	min-inline-size: 0;
+}
+
+.bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: var(--semantic-dimension-size-medium);
+	padding-block-end: var(--semantic-dimension-space-gap-x-small);
+}
+
+.state {
+	flex: 1;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.hint {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.frame {
+	flex: 1;
+	inline-size: 100%;
+	min-block-size: 0;
+	border: 1px solid var(--semantic-color-border-secondary);
+}

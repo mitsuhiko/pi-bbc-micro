@@ -4,8 +4,9 @@
 
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { unwatchFile, watchFile } from "node:fs";
+import { access } from "node:fs/promises";
 import { homedir } from "node:os";
-import path from "node:path";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { pluginFile } from "@earendil-works/chord/plugins";
 import { type FacetHost, invalid, method, obj, type PiRoamPrincipal, str } from "@earendil-works/pi-roam/v1";
@@ -27,6 +28,8 @@ import {
 	SendArgs,
 	WaitArgs,
 } from "./contract.ts";
+import { EDITOR, editorReady } from "./makecode.ts";
+import { PATH } from "./paths.ts";
 import { microbitPlugin } from "./plugin.ts";
 
 /** The one micro:bit of this Pi. */
@@ -66,17 +69,6 @@ const START: BoardStatus = {
 
 /** The console keeps this many characters. */
 const CONSOLE = 30_000;
-
-/** Finds uv and cargo also when the server started without a login shell. */
-const PATH = [
-	process.env.PATH ?? "",
-	path.join(homedir(), ".local", "bin"),
-	path.join(homedir(), ".cargo", "bin"),
-	"/opt/homebrew/bin",
-	"/usr/local/bin",
-	"/usr/bin",
-	"/bin",
-].join(":");
 
 /** The toolkit; a test names one of its own that needs no board. */
 const TOOLKIT = () => process.env.PI_MICROBIT_TOOLKIT ?? pluginFile("toolkit/board.py");
@@ -243,7 +235,8 @@ export function serveBoard(host: FacetHost<PiRoamPrincipal>): void {
 					});
 					const name = args.folder.split("/").filter(Boolean).pop() ?? args.folder;
 					print(`${text === "" || text.endsWith("\n") ? "" : "\n"}${RUN_MARK}${name}\n`);
-					return resultOf(await ask("run", args));
+					if (await isMakeCode(args.folder)) await editorReady();
+					return resultOf(await ask("run", { ...args, makecode: EDITOR }));
 				}),
 			wait: (args) => holding("someone waiting for output", async () => resultOf(await ask("wait", args))),
 			evaluate: (args) =>
@@ -293,6 +286,15 @@ export function serveBoard(host: FacetHost<PiRoamPrincipal>): void {
 /** `Leds`' 25 digits as five lines, `.` for a LED that is off. */
 export function drawn(leds: string): string {
 	return leds.replaceAll("0", ".").replace(/(.{5})(?=.)/g, "$1\n");
+}
+
+/** Whether `folder` holds a MakeCode project, which needs the editor's compiler. */
+async function isMakeCode(folder: string): Promise<boolean> {
+	const full = folder.startsWith("~/") ? join(homedir(), folder.slice(2)) : folder;
+	return await access(join(full, "pxt.json")).then(
+		() => true,
+		() => false,
+	);
 }
 
 function framesOf(value: unknown): Crash["frames"] {

@@ -3,6 +3,7 @@ import { defineFacet, str } from "@earendil-works/pi-roam/v1";
 import { thingServer } from "@earendil-works/pi-roam/v1/server";
 import { Board, serveBoard } from "./board.ts";
 import { BoardKind } from "./contract.ts";
+import { serveMakeCode } from "./makecode.ts";
 import { microbitPlugin } from "./plugin.ts";
 
 /** The program folder run last from this thing: what its Run button runs. */
@@ -10,6 +11,7 @@ const Folder = microbitPlugin.thingValue(BoardKind, "folder", { version: 1, sche
 
 export default defineFacet((host) => {
 	serveBoard(host);
+	serveMakeCode(host);
 	thingServer(host, BoardKind, {
 		values: [Folder],
 		implement: ({ thing, self }) => {

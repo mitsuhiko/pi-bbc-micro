@@ -129,3 +129,6 @@ export const BoardId = str<BoardId>();
 
 /** Begins the console's line that heads a run; the program's name follows. */
 export const RUN_MARK = "\u25b8 ";
+
+/** Where this Pi serves the MakeCode editor. */
+export const MAKECODE_ROUTE = microbitPlugin.route("makecode");

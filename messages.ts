@@ -30,6 +30,22 @@ export const messages = microbitPlugin.messages({
 		clear: "Clear console",
 		inputHint: "Type to MicroPython",
 		calls: "How it got there",
+		blocks: "Blocks",
+		blocksLoading: "Opening the blocks…",
+		blocksState: (state: string): string =>
+			state === "saving"
+				? "Saving…"
+				: state === "conflict"
+					? "These files changed while you were editing."
+					: "Saved",
+		blocksTheirs: "Show the new version",
+		blocksMine: "Keep mine",
+		blocksRun: "Run on the micro:bit",
+		blocksNoBoard: "Add a micro:bit here to run it",
+		blocksNowhere: "This file's folder can't be read.",
+		blocksGone: "The file's machine is out of reach.",
+		blocksNoText: (name: string) => `${name} is no text.`,
+		blocksNotSaved: (name: string) => `${name} could not be saved.`,
 		at: (file: string, line: number) => (line > 0 ? `${file}:${line}` : file),
 	},
 	de: {
@@ -59,6 +75,22 @@ export const messages = microbitPlugin.messages({
 		clear: "Konsole leeren",
 		inputHint: "An MicroPython schreiben",
 		calls: "Wie es dazu kam",
+		blocks: "Blöcke",
+		blocksLoading: "Öffne die Blöcke…",
+		blocksState: (state: string): string =>
+			state === "saving"
+				? "Speichere…"
+				: state === "conflict"
+					? "Diese Dateien haben sich geändert, während du daran gearbeitet hast."
+					: "Gespeichert",
+		blocksTheirs: "Neue Version zeigen",
+		blocksMine: "Meine behalten",
+		blocksRun: "Auf dem micro:bit starten",
+		blocksNoBoard: "Füge hier einen micro:bit hinzu, um es zu starten",
+		blocksNowhere: "Der Ordner dieser Datei ist nicht lesbar.",
+		blocksGone: "Der Computer mit der Datei ist nicht erreichbar.",
+		blocksNoText: (name: string) => `${name} ist kein Text.`,
+		blocksNotSaved: (name: string) => `${name} konnte nicht gespeichert werden.`,
 		at: (file: string, line: number) => (line > 0 ? `${file}:${line}` : file),
 	},
 });

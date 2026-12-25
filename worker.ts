@@ -42,28 +42,40 @@ const INSTRUCTIONS = [
 		"them, and never copy files to the MICROBIT drive.",
 	"A program is an ordinary folder on This device that you write with your file tools. `main.py` in it: MicroPython " +
 		"(v2 API, `from microbit import *`; every .py beside it is copied too, the board's file system has no folders). " +
-		"`Cargo.toml` in it: Rust, built with cargo in release. Anything else says how in `microbit.toml`: " +
+		"`Cargo.toml` in it: Rust, built with cargo in release. `pxt.json` in it: MakeCode, blocks and code in one (below). " +
+		"Anything else says how in `microbit.toml`: " +
 		'`build = "make"` (a shell command) and `program = "out/game.elf"` (ELF or HEX); also `bin = "name"` when cargo ' +
 		'makes several, `files = ["data.txt"]` to copy more files with MicroPython. Working starting points are the ' +
-		"examples/python-hello and examples/rust-hello folders of ~/Development/pi-bbc-micro: copy one.",
+		"examples/python-hello, examples/rust-hello and examples/blocks-hello folders of ~/Development/pi-bbc-micro: copy one.",
 	"Work in a loop: run with `until` some text the program prints when it got where you want (print such marks), read " +
 		"the outcome, fix, run again. `crashed` and `build-failed` say the message, file and line. `running` means the " +
 		"time was up and it still runs. The program goes on after run answers; wait reads on from there.",
 	"press works for buttons A and B in any program, without its help: it holds the button's pin down. look and every " +
-		"run, wait and press answer say what the LEDs show, for MicroPython and Rust programs, also without their help: " +
+		"run, wait and press answer say what the LEDs show, for MicroPython and Rust programs (not MakeCode), also without their help: " +
 		"check what you draw. Print what you need to know about the sensors. What only a person can do (tilt, shake, clap, touch the logo, say " +
 		"whether it looks or sounds right), ask for in the conversation, then wait for the text it causes.",
 	"Rust: log with rtt-target (`rtt_init_print!()`, `rprintln!`) and panic with panic-rtt-target, whose output comes " +
 		"back here; keep `debug = 2` in the release profile so crashes name their lines. inspect stops a Rust program " +
 		"for a moment and says where it is: for one that hangs. Its callers are found by scanning the stack, so a frame " +
 		"may be stale.",
+	"MakeCode (for people who think in blocks, children first): a folder with `pxt.json`, `main.ts` (MakeCode's " +
+		"TypeScript: `basic.showIcon(IconNames.Heart)`, `input.onButtonPressed(Button.A, function () {})`) and " +
+		"`main.blocks`. A person opens `main.blocks` from the session's files: it shows and edits the project as blocks, " +
+		"live from the folder. You edit `main.ts` alone, never `main.blocks`: the open editor makes the blocks anew from " +
+		"it at once (a new project's `main.blocks` is an empty file, written before `main.ts`). Read `main.ts` again before " +
+		"each edit, as the person may have moved blocks since. Keep to code that has blocks: MakeCode's own APIs, " +
+		"`function ()` handlers at the top level, `let` variables, `if`, `while`, `for`, `basic.forever`; no classes, arrow " +
+		"functions, interfaces or generics, which show as grey text. Only the extensions pxt.json has built in " +
+		"(core, radio, microphone) work, as everything runs without the network. `serial.writeLine` reaches the console. " +
+		"The display can't be read back for these programs. When you help a child, hint and explain in blocks; change " +
+		"their program only when asked.",
 	`Show the board to people with ${OPEN}({ thing: board }).`,
 ].join("\n\n");
 
 export default defineFacet((_host, self) => {
 	thingTools(self, BoardKind, {
 		description:
-			"The BBC micro:bit v2 plugged into the Pi's computer: run MicroPython, Rust or other programs on it, read " +
+			"The BBC micro:bit v2 plugged into the Pi's computer: run MicroPython, Rust, MakeCode blocks or other programs on it, read " +
 			"their output and crashes, press its buttons.",
 		instructions: INSTRUCTIONS,
 		tools: ({ here }) => [make(here), status(), run(), wait(), evaluate(), press(), look(), control(), inspect()],
@@ -268,7 +280,7 @@ function section(things: readonly HeldThing<typeof BoardKind>[]): PromptSection 
 				const now = withTicks(last.ref, "read")?.status.value;
 				return [
 					`A BBC micro:bit v2 is shared here as the thing ${last.thing} (${KIND}); read \`api("${KIND}")\` before your ` +
-						"first program. People and you write MicroPython or Rust programs in folders and run them on it: run, " +
+						"first program. People and you write MicroPython, Rust or MakeCode (blocks) programs in folders and run them on it: run, " +
 						"read the outcome, fix, run again. It is one real board: running replaces what is on it.",
 					...(now === undefined ? [] : [`It is ${now.link}${now.folder ? `; last program: ${now.folder}` : ""}.`]),
 				].join("\n");

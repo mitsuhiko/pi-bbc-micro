@@ -17,6 +17,7 @@ A program is an ordinary folder:
 | --- | --- |
 | `main.py` | MicroPython: changed `.py` files are copied over serial. MicroPython itself is put on the board when missing. |
 | `Cargo.toml` | Rust: `cargo build --release`, then flashed over the debug probe. |
+| `pxt.json` | MakeCode, blocks and code in one: compiled here without the network, then flashed. |
 | `microbit.toml` | Anything else, such as C: see below. |
 
 ```toml
@@ -28,8 +29,21 @@ bin = "game"             # which program, when cargo makes several
 files = ["data.txt"]     # more files to copy with MicroPython
 ```
 
-Start from `examples/python-hello` or `examples/rust-hello`. A Rust program's output comes through RTT
+Start from `examples/python-hello`, `examples/rust-hello` or `examples/blocks-hello`. A Rust program's output comes through RTT
 (`rtt-target`, `panic-rtt-target`); `debug = 2` in the release profile gives crashes their file and line.
+
+## Blocks
+
+A MakeCode project is a folder with `pxt.json`, `main.ts` and `main.blocks` (`examples/blocks-hello`). Opening
+`main.blocks` from a session's files shows it as blocks, in MakeCode itself: blocks, JavaScript, Python and the
+simulator. The folder is the truth: what a person changes is written there, what an agent changes in `main.ts` shows as
+blocks at once. When both changed, nothing is written until the person says which to keep.
+
+- The editor is Microsoft's (`pxt-microbit`, MIT), installed from npm once, about 50 MB in `~/.local/share/pi-bbc-micro`,
+  as the plugin first loads. This Pi serves it; nothing loads from or goes to Microsoft.
+- It runs sealed in an origin of its own, without the Pi's sign-in. The files pass through the person's page.
+- Only the extensions built in (core, radio, microphone) work: others need MakeCode's cloud.
+- The board's display can't be mirrored for these programs, and a crash on the board names no line.
 
 ## How it works
 
@@ -39,7 +53,7 @@ probe, so it works in any program. The display is read the same way: for MicroPy
 address of this very build, `MICROPYTHON_DISPLAY`), for other programs by sampling the display's pins, which misses
 programs that drive them by peripherals alone (CODAL, so C++ and MakeCode). MicroPython is downloaded once to `~/.local/share/pi-bbc-micro`.
 
-Needs `uv`; for Rust also `cargo` and `rustup target add thumbv7em-none-eabihf`.
+Needs `uv` and `node` with `npm`; for Rust also `cargo` and `rustup target add thumbv7em-none-eabihf`.
 
 If flashing keeps failing or the board drops off USB, unplug it for ten seconds; then try another cable or port.
 

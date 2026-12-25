@@ -268,6 +268,7 @@ class Board:
         self.fault_seen = False
         self.leds = ""  # what the display shows: 25 digits, 0 off to 9, row by row; "" unknown
         self.missed = [False] * 5  # rows of the display the last sample didn't see on
+        self.blind = False  # MakeCode drives the display by the chip's peripherals: its pins tell nothing
         self.frames = None  # while a command collects them: [(time, leds)]
         self.examined = False  # whether what is on a board just plugged in was looked at
         self.released = 0.0  # when the last press ended
@@ -372,6 +373,8 @@ class Board:
                 self.arrived.notify_all()
 
     def emit(self, text, source):
+        if self.blind and self.runtime == "native":
+            text = re.sub(r" +\r\n", "\r\n", text)  # MakeCode fills its lines up to 32 characters
         self.text = (self.text + text)[-200_000:]
         send({"event": "output", "text": text, "source": source})
 
@@ -704,8 +707,31 @@ class Board:
         self.phase("flashing", os.path.basename(program))
         self.flash(program)
         self.runtime, self.elf, self.folder, self.text = "native", elf, folder, ""
+        self.blind = False
         self.start_native()
         return [os.path.basename(program)]
+
+    def push_makecode(self, folder, editor):
+        self.phase("building", "MakeCode")
+        program = os.path.join(DATA, "makecode.hex")
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "makecode-build.mjs")
+        done = self.shell(["node", script, editor, folder, program], folder)
+        try:
+            answer = json.loads(done.stdout.splitlines()[-1])
+        except (IndexError, ValueError):
+            raise Fail(f"MakeCode's compiler failed: {done.stderr[-600:]}") from None
+        if not answer["ok"]:
+            errors = answer["errors"] or [{"message": "MakeCode made no program", "file": "", "line": 0}]
+            said = "\n".join(f"{e['file']}:{e['line']}: {e['message']}" if e["file"] else e["message"] for e in errors)
+            first = errors[0]
+            file = os.path.join(folder, first["file"]) if first["file"] else ""
+            raise BuildFailed(said, {"message": first["message"], "file": file, "line": first["line"]})
+        self.phase("flashing", os.path.basename(folder))
+        self.flash(program)
+        self.runtime, self.elf, self.folder, self.text = "native", None, folder, ""
+        self.blind = True
+        self.start_native()
+        return [os.path.basename(folder)]
 
     def start_native(self):
         from pyocd.core.target import Target
@@ -742,7 +768,7 @@ class Board:
                             if not self.fault_seen and target.read_core_register("ipsr") == 3:
                                 self.fault_seen = True
                             continue  # a halted display stands at one row: keep the last whole picture
-                        self.show_leds(self._sample_leds(target))
+                        self.show_leds("" if self.blind else self._sample_leds(target))
                     elif self.runtime == "micropython":
                         self.show_leds(self._micropython_leds(target))
                 failed = 0
@@ -934,7 +960,7 @@ class Board:
 
     # -- commands
 
-    def do_run(self, folder, until="", seconds=5.0, **_):
+    def do_run(self, folder, until="", seconds=5.0, makecode="", **_):
         folder = os.path.realpath(os.path.expanduser(folder))
         if not os.path.isdir(folder):
             raise Fail(f"no folder {folder}")
@@ -948,11 +974,14 @@ class Board:
         kind = config.get("type")
         if kind is None:
             native = "build" in config or os.path.exists(os.path.join(folder, "Cargo.toml"))
-            kind = "native" if native else "micropython"
+            blocks = not native and os.path.exists(os.path.join(folder, "pxt.json"))
+            kind = "native" if native else "makecode" if blocks else "micropython"
         began = time.time()
         try:
             if kind == "micropython":
                 pushed = self.push_python(folder, config.get("files", []))
+            elif kind == "makecode":
+                pushed = self.push_makecode(folder, makecode)
             else:
                 pushed = self.push_native(folder, config)
         except BuildFailed as failed:
