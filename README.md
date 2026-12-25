@@ -44,15 +44,15 @@ blocks at once. When both changed, nothing is written until the person says whic
 - It runs sealed in an origin of its own, without the Pi's sign-in. The files pass through the person's page.
 - Its sounds are left out, as Pi sends files other than text to no other origin.
 - Only the extensions built in (core, radio, microphone) work: others need MakeCode's cloud.
-- The board's display can't be mirrored for these programs, and a crash on the board names no line.
+- A crash on the board names no line.
 
 ## How it works
 
 `toolkit/board.py` (run by `uv`) is the only process that opens the serial port and the debug probe. The server
 (`board.ts`) starts it and talks to it in lines of JSON. Buttons are pressed by holding their pins low through the debug
-probe, so it works in any program. The display is read the same way: for MicroPython from the memory it keeps its image in (an
-address of this very build, `MICROPYTHON_DISPLAY`), for other programs by sampling the display's pins, which misses
-programs that drive them by peripherals alone (CODAL, so C++ and MakeCode). MicroPython is downloaded once to `~/.local/share/pi-bbc-micro`.
+probe, so it works in any program. The display is read the same way: for MicroPython and MakeCode from the memory they keep
+their image in (an address of these very builds, `MICROPYTHON_DISPLAY`, `MAKECODE_DISPLAY`), for other programs by sampling the display's pins, which misses
+programs that drive them by peripherals alone (CODAL in C++). MicroPython is downloaded once to `~/.local/share/pi-bbc-micro`.
 
 Needs `uv` and `node` with `npm`; for Rust also `cargo` and `rustup target add thumbv7em-none-eabihf`.
 

@@ -54,6 +54,8 @@ LED_COLUMNS = [(0, 28), (0, 11), (0, 31), (1, 5), (0, 30)]
 # Where MicroPython's build (`MICROPYTHON`) keeps the pointer to what its display shows: a 5x5 image, a byte per LED.
 # Found by showing a known image and searching RAM; another build needs it found again.
 MICROPYTHON_DISPLAY = 0x20002D1C
+# The same for MakeCode's compiled runtime (`makecode.mjs`'s version), whatever the project.
+MAKECODE_DISPLAY = 0x20002D2C
 
 
 class Fail(Exception):
@@ -268,7 +270,7 @@ class Board:
         self.fault_seen = False
         self.leds = ""  # what the display shows: 25 digits, 0 off to 9, row by row; "" unknown
         self.missed = [False] * 5  # rows of the display the last sample didn't see on
-        self.blind = False  # MakeCode drives the display by the chip's peripherals: its pins tell nothing
+        self.makecode = False  # the native program is a MakeCode project
         self.frames = None  # while a command collects them: [(time, leds)]
         self.examined = False  # whether what is on a board just plugged in was looked at
         self.released = 0.0  # when the last press ended
@@ -373,7 +375,7 @@ class Board:
                 self.arrived.notify_all()
 
     def emit(self, text, source):
-        if self.blind and self.runtime == "native":
+        if self.makecode and self.runtime == "native":
             text = re.sub(r" +\r\n", "\r\n", text)  # MakeCode fills its lines up to 32 characters
         self.text = (self.text + text)[-200_000:]
         send({"event": "output", "text": text, "source": source})
@@ -707,7 +709,7 @@ class Board:
         self.phase("flashing", os.path.basename(program))
         self.flash(program)
         self.runtime, self.elf, self.folder, self.text = "native", elf, folder, ""
-        self.blind = False
+        self.makecode = False
         self.start_native()
         return [os.path.basename(program)]
 
@@ -729,7 +731,7 @@ class Board:
         self.phase("flashing", os.path.basename(folder))
         self.flash(program)
         self.runtime, self.elf, self.folder, self.text = "native", None, folder, ""
-        self.blind = True
+        self.makecode = True
         self.start_native()
         return [os.path.basename(folder)]
 
@@ -768,9 +770,15 @@ class Board:
                             if not self.fault_seen and target.read_core_register("ipsr") == 3:
                                 self.fault_seen = True
                             continue  # a halted display stands at one row: keep the last whole picture
-                        self.show_leds("" if self.blind else self._sample_leds(target))
+                        # MakeCode drives the display by the chip's peripherals: its pins tell nothing.
+                        self.show_leds(
+                            self._image_leds(target, MAKECODE_DISPLAY) if self.makecode else self._sample_leds(target)
+                        )
                     elif self.runtime == "micropython":
-                        self.show_leds(self._micropython_leds(target))
+                        self.show_leds(self._image_leds(target, MICROPYTHON_DISPLAY))
+                    else:
+                        # A board plugged in with a program on it: a MakeCode one shows here, any other shows nothing.
+                        self.show_leds(self._image_leds(target, MAKECODE_DISPLAY))
                 failed = 0
             except Exception as error:  # noqa: BLE001 - a pulled cable shows here first; the watcher reports it
                 print("poll:", type(error).__name__, error, file=sys.stderr)
@@ -800,8 +808,9 @@ class Board:
             self.frames.append((time.time(), leds))
         send({"event": "leds", "leds": leds})
 
-    def _micropython_leds(self, target):
-        image = target.read32(MICROPYTHON_DISPLAY)
+    def _image_leds(self, target, address):
+        """The display from the image a runtime keeps of it, by the pointer at `address`; "" when there is none."""
+        image = target.read32(address)
         if not RAM <= image < RAM_END - 31:
             return ""
         data = bytes(target.read_memory_block8(image, 31))  # references, width, height (16 bits each), the LEDs

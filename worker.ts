@@ -51,7 +51,7 @@ const INSTRUCTIONS = [
 		"the outcome, fix, run again. `crashed` and `build-failed` say the message, file and line. `running` means the " +
 		"time was up and it still runs. The program goes on after run answers; wait reads on from there.",
 	"press works for buttons A and B in any program, without its help: it holds the button's pin down. look and every " +
-		"run, wait and press answer say what the LEDs show, for MicroPython and Rust programs (not MakeCode), also without their help: " +
+		"run, wait and press answer say what the LEDs show, for MicroPython, MakeCode and Rust programs, also without their help: " +
 		"check what you draw. Print what you need to know about the sensors. What only a person can do (tilt, shake, clap, touch the logo, say " +
 		"whether it looks or sounds right), ask for in the conversation, then wait for the text it causes.",
 	"Rust: log with rtt-target (`rtt_init_print!()`, `rprintln!`) and panic with panic-rtt-target, whose output comes " +
@@ -67,7 +67,7 @@ const INSTRUCTIONS = [
 		"`function ()` handlers at the top level, `let` variables, `if`, `while`, `for`, `basic.forever`; no classes, arrow " +
 		"functions, interfaces or generics, which show as grey text. Only the extensions pxt.json has built in " +
 		"(core, radio, microphone) work, as everything runs without the network. `serial.writeLine` reaches the console. " +
-		"The display can't be read back for these programs. When you help a child, hint and explain in blocks; change " +
+		"When you help a child, hint and explain in blocks; change " +
 		"their program only when asked.",
 	`Show the board to people with ${OPEN}({ thing: board }).`,
 ].join("\n\n");
