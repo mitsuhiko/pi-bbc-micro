@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "mitsuhiko.microbit",
+	"version": "0.1.0",
+	"title": "micro:bit",
+	"description": "Develop for a BBC micro:bit v2 with agents: push MicroPython and Rust programs, shared live console, crash reports and debugging.",
+	"icon": "build",
+	"requires": ["pi.harness", "pi.sessions"]
+}

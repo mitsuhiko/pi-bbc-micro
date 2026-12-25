@@ -1,0 +1,233 @@
+/* The board's view: a bar over the console, which fills the pane and scrolls on its own. Elanor's tokens only. */
+
+.view {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+.bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.dot {
+	flex: none;
+	inline-size: 0.5rem;
+	block-size: 0.5rem;
+	border-radius: 50%;
+	background: var(--semantic-color-icon-secondary);
+}
+
+.dot[data-tone="running"] {
+	background: var(--semantic-color-icon-positive);
+}
+
+.dot[data-tone="failed"] {
+	background: var(--semantic-color-icon-negative);
+}
+
+.dot[data-tone="preparing"] {
+	background: var(--semantic-color-icon-information);
+	animation: pulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+	to {
+		opacity: 0.3;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.dot[data-tone="preparing"] {
+		animation: none;
+	}
+}
+
+.what {
+	display: flex;
+	flex: 1 1 8rem;
+	align-items: baseline;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+	white-space: nowrap;
+}
+
+.program {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+}
+
+.state {
+	flex: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.group {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+/* A button of the board, as round as the real ones. */
+.key {
+	display: grid;
+	place-items: center;
+	inline-size: 1.25rem;
+	block-size: 1.25rem;
+	border: 1px solid currentColor;
+	border-radius: 50%;
+	font: var(--semantic-typography-ui-tertiary);
+	line-height: 1;
+}
+
+.start {
+	margin-inline-start: var(--semantic-dimension-space-gap-x-small);
+}
+
+.divider {
+	inline-size: 1px;
+	block-size: 1rem;
+	margin-inline: var(--semantic-dimension-space-gap-x-small);
+	background: var(--semantic-color-border-secondary);
+}
+
+.path {
+	inline-size: 100%;
+	font: var(--semantic-typography-code-secondary);
+}
+
+.crash {
+	flex: none;
+}
+
+.place {
+	margin-inline-start: var(--semantic-dimension-space-gap-x-small);
+	opacity: 0.8;
+	font: var(--semantic-typography-code-secondary);
+}
+
+.frames {
+	display: grid;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	max-block-size: 12rem;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+	font: var(--semantic-typography-code-secondary);
+}
+
+.frames li {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	column-gap: var(--semantic-dimension-space-gap-small);
+	overflow-wrap: anywhere;
+}
+
+.frames code {
+	font: inherit;
+}
+
+.frames li[data-mine="no"] {
+	color: var(--semantic-color-text-secondary);
+}
+
+.consoleBox {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-block-size: 12rem;
+	border: 1px solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-surface);
+}
+
+/* Out of the flow: a session's side pane grows with its content, and the output must scroll here, not stretch it. */
+.consoleArea {
+	position: relative;
+	flex: 1;
+}
+
+.console {
+	position: absolute;
+	inset: 0;
+	padding: var(--semantic-dimension-space-gap-small);
+	overflow: auto;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-code-secondary);
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+.console pre {
+	margin: 0;
+	font: inherit;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.empty {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* Earlier runs step back: the one on the board now stands out. */
+.run[data-current="no"] {
+	color: var(--semantic-color-text-secondary);
+}
+
+.run + .run {
+	margin-block-start: var(--semantic-dimension-space-gap-small);
+	padding-block-start: var(--semantic-dimension-space-gap-small);
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+.runName {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.clear {
+	position: absolute;
+	inset-block-start: var(--semantic-dimension-space-gap-x-small);
+	inset-inline-end: var(--semantic-dimension-space-gap-x-small);
+}
+
+.typing {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding: var(--semantic-dimension-space-gap-x-small) var(--semantic-dimension-space-gap-small);
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-code-secondary);
+}
+
+.typing input {
+	flex: 1;
+	min-inline-size: 0;
+	padding: 0;
+	border: 0;
+	outline: 0;
+	background: none;
+	color: var(--semantic-color-text-primary);
+	font: inherit;
+}
+
+.typing:focus-within {
+	border-block-start-color: var(--semantic-color-border-information);
+}
